@@ -45,6 +45,9 @@ not for real clients.
    Variables), for Production (and Preview if you like):
    - `DATABASE_URL` — Postgres connection string (from step 2)
    - `ADMIN_PASSWORD` — a long, private password for the `/admin` page
+   - `RESEND_API_KEY` — Resend API key to email Aakriti on each new booking (optional)
+   - `AAKRITI_EMAIL` — destination email for new booking notifications (with Resend's free `onboarding@resend.dev` sender, use the email registered on the Resend account unless you verify a custom domain)
+   - `RESEND_FROM_EMAIL` — optional verified sender address (defaults to `Tarot by Aakriti <onboarding@resend.dev>`)
 4. **Deploy / redeploy.** Env vars only apply to deployments made after they're
    set, so if you added them after the first deploy, redeploy once.
 5. **Check it:** open the site, book a test slot, then open `/admin`, enter the

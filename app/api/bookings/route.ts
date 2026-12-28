@@ -9,6 +9,7 @@ import {
   todayInIst,
 } from "@/lib/config";
 import { SlotTakenError, createBooking } from "@/lib/bookings";
+import { sendBookingNotificationEmail } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -87,6 +88,10 @@ export async function POST(req: NextRequest) {
       question,
       platform,
     });
+    const emailResult = await sendBookingNotificationEmail(booking);
+    if (!emailResult.sent && !emailResult.skipped) {
+      console.error("Booking notification email failed:", emailResult.error);
+    }
     return NextResponse.json({ booking }, { status: 201 });
   } catch (err) {
     if (err instanceof SlotTakenError) {

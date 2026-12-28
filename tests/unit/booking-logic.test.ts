@@ -20,6 +20,7 @@ import {
   isDemoMode,
   listUpcomingBookings,
 } from "../../lib/bookings";
+import { sendBookingNotificationEmail } from "../../lib/email";
 
 test("formatSlot converts 24h strings into 12h AM/PM labels", () => {
   assert.equal(formatSlot("11:00"), "11:00 AM");
@@ -142,4 +143,82 @@ test("demo-mode booking creation, conflict guard, listing, and cancellation", as
   });
   assert.equal(rebooked.status, "active");
   await cancelBooking(rebooked.id);
+});
+
+test("sendBookingNotificationEmail skips cleanly when env vars are missing", async () => {
+  const res = await sendBookingNotificationEmail(
+    {
+      id: "1",
+      reference: "TBA-ABC12",
+      readingId: "yes-no",
+      readingName: "Yes / No Guidance",
+      priceInr: 21,
+      date: "2026-12-29",
+      slotTime: "15:00",
+      name: "Meera",
+      contact: "+91 9876543210",
+      dob: null,
+      question: "Should I switch roles?",
+      platform: "WhatsApp",
+      status: "active",
+      createdAt: "2026-12-28T18:00:00.000Z",
+    },
+    { apiKey: "", toEmail: "" }
+  );
+  assert.deepEqual(res, { sent: false, skipped: true });
+});
+
+test("sendBookingNotificationEmail posts escaped HTML + text to Resend and handles errors safely", async () => {
+  let capturedUrl = "";
+  let capturedInit: RequestInit | undefined;
+
+  const mockFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    capturedUrl = String(url);
+    capturedInit = init;
+    return new Response(JSON.stringify({ id: "email_123" }), { status: 200 });
+  }) as typeof fetch;
+
+  const booking = {
+    id: "2",
+    reference: "TBA-XYZ99",
+    readingId: "love",
+    readingName: "Love Tarot Reading",
+    priceInr: 149,
+    date: "2026-12-29",
+    slotTime: "18:00",
+    name: "Aanya <script>",
+    contact: "aanya@example.com",
+    dob: "1998-07-11",
+    question: "What's ahead & next?",
+    platform: "Google Meet",
+    status: "active" as const,
+    createdAt: "2026-12-28T18:00:00.000Z",
+  };
+
+  const ok = await sendBookingNotificationEmail(booking, {
+    fetchFn: mockFetch,
+    apiKey: "re_test_key",
+    toEmail: "aakriti@example.com",
+  });
+
+  assert.deepEqual(ok, { sent: true });
+  assert.equal(capturedUrl, "https://api.resend.com/emails");
+  const payload = JSON.parse(String(capturedInit?.body));
+  assert.deepEqual(payload.to, ["aakriti@example.com"]);
+  assert.match(payload.subject, /TBA-XYZ99/);
+  assert.match(payload.html, /Aanya &lt;script&gt;/);
+  assert.match(payload.html, /What&#39;s ahead &amp; next\?/);
+  assert.match(payload.text, /DOB|1998-07-11/);
+
+  const failingFetch = (async () => {
+    return new Response("invalid api key", { status: 403 });
+  }) as typeof fetch;
+
+  const failRes = await sendBookingNotificationEmail(booking, {
+    fetchFn: failingFetch,
+    apiKey: "bad_key",
+    toEmail: "aakriti@example.com",
+  });
+  assert.equal(failRes.sent, false);
+  assert.match(failRes.error ?? "", /Resend HTTP 403/);
 });
