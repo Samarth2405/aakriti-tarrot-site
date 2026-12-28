@@ -194,11 +194,12 @@ async function runDesktopFeatureTests(browser) {
         contact: "+91 9876543210",
         dob: "",
         question: "Test past slot rejection?",
-        platform: "WhatsApp",
       },
     });
     assert.equal(pastPost.status(), 400);
   }
+
+  assert.equal(await page.locator("#bk-platform").count(), 0);
 
   // Switch to tomorrow & test Numerology missing DOB validation
   await tomorrowBtn.click();
@@ -224,7 +225,6 @@ async function runDesktopFeatureTests(browser) {
     .getByRole("button", { name: /Love Tarot Reading/i })
     .click();
   await page.locator("#bk-dob").fill("1998-05-14");
-  await page.locator("#bk-platform").selectOption("Google Meet");
   await saveShot(page, "desktop-booking.png");
   await page.locator('button[type="submit"]').click();
 
@@ -264,7 +264,6 @@ async function runDesktopFeatureTests(browser) {
       contact: "dup@example.com",
       dob: "",
       question: "Testing 409 guard",
-      platform: "Zoom",
     },
   });
   assert.equal(conflictRes.status(), 409);

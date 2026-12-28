@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  PLATFORMS,
   READINGS,
   SITE,
   bookableDates,
@@ -25,7 +24,6 @@ interface Confirmation {
   priceInr: number;
   date: string;
   slotTime: string;
-  platform: string;
   name: string;
 }
 
@@ -47,7 +45,6 @@ export default function BookingForm({
   const [contact, setContact] = useState("");
   const [dob, setDob] = useState("");
   const [question, setQuestion] = useState("");
-  const [platform, setPlatform] = useState<string>(PLATFORMS[0]);
 
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -104,7 +101,6 @@ export default function BookingForm({
       `Reference: ${confirmation.reference}`,
       `Reading: ${confirmation.readingName} (₹${confirmation.priceInr})`,
       `Slot: ${formatDateLabel(confirmation.date)} at ${formatSlot(confirmation.slotTime)} ${SITE.timezoneLabel}`,
-      `Video call: ${confirmation.platform}`,
     ].join("\n");
 
     let didCopy = false;
@@ -160,7 +156,6 @@ export default function BookingForm({
           contact,
           dob,
           question,
-          platform,
         }),
       });
       const data = await res.json();
@@ -188,8 +183,8 @@ export default function BookingForm({
         <h3>Your slot is held, {confirmation.name.split(" ")[0]}.</h3>
         <p>
           <strong>{confirmation.readingName}</strong> · {formatDateLabel(confirmation.date)} at{" "}
-          {formatSlot(confirmation.slotTime)} {SITE.timezoneLabel} · ₹{confirmation.priceInr} ·{" "}
-          {confirmation.platform} video call
+          {formatSlot(confirmation.slotTime)} {SITE.timezoneLabel} · ₹{confirmation.priceInr} ·
+          Video call
         </p>
         <div className="ref">{confirmation.reference}</div>
         <p>
@@ -374,7 +369,7 @@ export default function BookingForm({
               required
             />
           </div>
-          <div className="field">
+          <div className="field full">
             <label htmlFor="bk-dob">
               Date of birth{" "}
               <span className="hint">
@@ -390,16 +385,6 @@ export default function BookingForm({
               onChange={(e) => setDob(e.target.value)}
               required={Boolean(reading?.requiresDob)}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="bk-platform">Video call on</label>
-            <select id="bk-platform" value={platform} onChange={(e) => setPlatform(e.target.value)}>
-              {PLATFORMS.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
           </div>
           <div className="field full">
             <label htmlFor="bk-question">Your question, or what you&apos;d like guidance on</label>

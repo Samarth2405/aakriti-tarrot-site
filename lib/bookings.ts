@@ -39,7 +39,7 @@ export interface NewBooking {
   contact: string;
   dob: string | null;
   question: string;
-  platform: string;
+  platform?: string;
 }
 
 export class SlotTakenError extends Error {
@@ -178,6 +178,7 @@ export async function createBooking(input: NewBooking): Promise<Booking> {
     id: makeId(),
     reference: makeReference(),
     ...input,
+    platform: input.platform?.trim() || "Video call",
     status: "active",
     createdAt: new Date().toISOString(),
   };

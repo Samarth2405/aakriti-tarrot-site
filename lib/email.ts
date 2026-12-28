@@ -52,7 +52,6 @@ export async function sendBookingNotificationEmail(
     `Reference: ${booking.reference}`,
     `Reading: ${booking.readingName} (₹${booking.priceInr})`,
     `When: ${whenLabel}`,
-    `Platform: ${booking.platform}`,
     "",
     `Client: ${booking.name}`,
     `Contact: ${booking.contact}`,
@@ -69,7 +68,6 @@ export async function sendBookingNotificationEmail(
       <table style="width:100%; border-collapse:collapse; font-family:sans-serif; font-size:14px; color:#ebd8c1;">
         <tr><td style="padding:8px 0; color:#c2a9b8; width:130px;">Reading</td><td style="padding:8px 0;"><strong>${escapeHtml(booking.readingName)}</strong> (&#8377;${booking.priceInr})</td></tr>
         <tr><td style="padding:8px 0; color:#c2a9b8;">When</td><td style="padding:8px 0;"><strong>${escapeHtml(whenLabel)}</strong></td></tr>
-        <tr><td style="padding:8px 0; color:#c2a9b8;">Platform</td><td style="padding:8px 0;">${escapeHtml(booking.platform)}</td></tr>
         <tr><td style="padding:8px 0; color:#c2a9b8;">Client</td><td style="padding:8px 0;">${escapeHtml(booking.name)}</td></tr>
         <tr><td style="padding:8px 0; color:#c2a9b8;">Contact</td><td style="padding:8px 0;">${escapeHtml(booking.contact)}</td></tr>
         <tr><td style="padding:8px 0; color:#c2a9b8;">Date of Birth</td><td style="padding:8px 0;">${escapeHtml(booking.dob ?? "Not provided")}</td></tr>

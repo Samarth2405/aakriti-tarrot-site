@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  PLATFORMS,
   TIME_SLOTS,
   getReading,
   isBookableDate,
@@ -32,7 +31,6 @@ export async function POST(req: NextRequest) {
   const contact = String(body.contact ?? "").trim();
   const dobRaw = String(body.dob ?? "").trim();
   const question = String(body.question ?? "").trim();
-  const platform = String(body.platform ?? "");
 
   const reading = getReading(readingId);
   if (!reading) return bad("Please choose a reading.");
@@ -60,9 +58,6 @@ export async function POST(req: NextRequest) {
         : "Please keep your question under 1500 characters."
     );
   }
-  if (!(PLATFORMS as readonly string[]).includes(platform)) {
-    return bad("Please choose how you'd like to meet: WhatsApp, Google Meet, or Zoom.");
-  }
 
   let dob: string | null = null;
   if (dobRaw) {
@@ -86,7 +81,7 @@ export async function POST(req: NextRequest) {
       contact,
       dob,
       question,
-      platform,
+      platform: "Video call",
     });
     const emailResult = await sendBookingNotificationEmail(booking);
     if (!emailResult.sent && !emailResult.skipped) {

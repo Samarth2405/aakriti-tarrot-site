@@ -15,7 +15,6 @@ interface Booking {
   contact: string;
   dob: string | null;
   question: string;
-  platform: string;
 }
 
 export default function AdminPage() {
@@ -229,7 +228,6 @@ export default function AdminPage() {
                           <th>Reading</th>
                           <th>Contact</th>
                           <th>Question / focus</th>
-                          <th>Platform</th>
                           <th>Ref</th>
                           <th />
                         </tr>
@@ -258,7 +256,6 @@ export default function AdminPage() {
                             </td>
                             <td>{b.contact}</td>
                             <td style={{ maxWidth: 280 }}>{b.question}</td>
-                            <td>{b.platform}</td>
                             <td>
                               <span className="admin-ref-badge">{b.reference}</span>
                             </td>
@@ -294,10 +291,6 @@ export default function AdminPage() {
                           )}
                         </div>
                         <div>
-                          <span className="admin-meta-label">Platform</span>
-                          <span>{b.platform}</span>
-                        </div>
-                        <div style={{ gridColumn: "1 / -1" }}>
                           <span className="admin-meta-label">Contact</span>
                           <span style={{ wordBreak: "break-word" }}>{b.contact}</span>
                         </div>
