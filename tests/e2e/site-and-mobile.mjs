@@ -200,6 +200,7 @@ async function runDesktopFeatureTests(browser) {
   }
 
   assert.equal(await page.locator("#bk-platform").count(), 0);
+  assert.equal(await page.locator(".reading-needs").count(), 0);
 
   // Switch to tomorrow & test Numerology missing DOB validation
   await tomorrowBtn.click();

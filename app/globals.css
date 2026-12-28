@@ -987,13 +987,6 @@ section {
   font-size: 11px;
 }
 
-.reading-needs {
-  margin-top: 10px;
-  font-size: 14.5px;
-  color: var(--rose);
-  font-style: italic;
-}
-
 .reading-side {
   text-align: right;
   display: flex;

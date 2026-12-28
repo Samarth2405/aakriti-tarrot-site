@@ -82,7 +82,6 @@ export default function Home() {
                         <li key={item}>{item}</li>
                       ))}
                     </ul>
-                    <p className="reading-needs">Aakriti will need: {r.needs}</p>
                   </div>
                   <div className="reading-side">
                     <span className="reading-price">₹{r.priceInr}</span>

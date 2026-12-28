@@ -261,7 +261,6 @@ export default function BookingForm({
             </button>
           ))}
         </div>
-        {reading && <p className="reading-needs">Aakriti will need: {reading.needs}</p>}
       </div>
 
       <div className="booking-step">
