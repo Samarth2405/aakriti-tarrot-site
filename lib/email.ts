@@ -46,6 +46,11 @@ export async function sendBookingNotificationEmail(
   const whenLabel = `${formatDateLabel(booking.date)} at ${formatSlot(booking.slotTime)} ${SITE.timezoneLabel}`;
   const subject = `New Booking ${booking.reference} — ${booking.readingName} (${whenLabel})`;
 
+  const questionText = booking.question.trim() || "Not provided";
+  const questionHtml = booking.question.trim()
+    ? escapeHtml(booking.question).replaceAll("\n", "<br />")
+    : '<span style="color:#c2a9b8; font-style:italic;">Not provided</span>';
+
   const text = [
     `New booking on ${SITE.name}`,
     "",
@@ -58,7 +63,7 @@ export async function sendBookingNotificationEmail(
     `Date of Birth: ${booking.dob ?? "Not provided"}`,
     "",
     "Question / focus:",
-    booking.question,
+    questionText,
   ].join("\n");
 
   const html = `
@@ -74,7 +79,7 @@ export async function sendBookingNotificationEmail(
       </table>
       <div style="margin-top:16px; padding:14px; background:#120816; border:1px solid rgba(223,175,86,0.35); border-radius:10px; font-family:sans-serif; font-size:14px; line-height:1.5; color:#fbf2e4;">
         <div style="font-size:11px; letter-spacing:0.12em; text-transform:uppercase; color:#c2a9b8; margin-bottom:6px;">Question / focus</div>
-        <div>${escapeHtml(booking.question).replaceAll("\n", "<br />")}</div>
+        <div>${questionHtml}</div>
       </div>
     </div>
   `.trim();

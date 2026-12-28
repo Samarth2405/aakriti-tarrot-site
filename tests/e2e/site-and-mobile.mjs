@@ -240,7 +240,7 @@ async function runDesktopFeatureTests(browser) {
   assert.match(copiedText, new RegExp(refText));
   assert.match(copiedText, /Love Tarot Reading/);
 
-  // Book another reading -> verify 3:00 PM on tomorrow is now disabled
+  // Book another reading without a question (verify question is optional)
   await page.getByRole("button", { name: /Book another reading/i }).click();
   await page.getByRole("group", { name: "Date" }).locator("button").nth(1).click();
   await page.waitForTimeout(250);
@@ -248,6 +248,17 @@ async function runDesktopFeatureTests(browser) {
     .getByRole("group", { name: "Time slot" })
     .getByRole("button", { name: /3:00 PM/i });
   assert.equal(await threePmChip.isDisabled(), true);
+
+  await page.getByRole("group", { name: "Time slot" }).getByRole("button", { name: "4:30 PM" }).click();
+  await page.locator("#bk-question").fill("");
+  await page.locator('button[type="submit"]').click();
+  await page.locator(".confirmation").waitFor({ state: "visible" });
+  const secondRefText = (await page.locator(".confirmation .ref").textContent())?.trim() ?? "";
+  assert.match(secondRefText, /^TBA-[A-Z0-9]{5}$/);
+
+  await page.getByRole("button", { name: /Book another reading/i }).click();
+  await page.getByRole("group", { name: "Date" }).locator("button").nth(1).click();
+  await page.waitForTimeout(250);
 
   // Verify API returns 409 Conflict for duplicate slot
   const tomorrowIso = todayAvailData.slots ? await (async () => {
@@ -285,7 +296,10 @@ async function runDesktopFeatureTests(browser) {
   await page.locator("#admin-password").fill(ADMIN_PASSWORD);
   await page.getByRole("button", { name: "See bookings" }).click();
   await page.locator(".admin-desktop-table").waitFor({ state: "visible" });
-  assert.match(await page.locator(".admin-desktop-table").textContent(), new RegExp(refText));
+  const tableText = await page.locator(".admin-desktop-table").textContent();
+  assert.match(tableText, new RegExp(refText));
+  assert.match(tableText, new RegExp(secondRefText));
+  assert.match(tableText, /Not provided/);
   assert.equal(await page.locator(".admin-mobile-cards").isVisible(), false);
 
   // Reload to confirm sessionStorage persistence

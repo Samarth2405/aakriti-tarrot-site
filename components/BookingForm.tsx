@@ -386,14 +386,16 @@ export default function BookingForm({
             />
           </div>
           <div className="field full">
-            <label htmlFor="bk-question">Your question, or what you&apos;d like guidance on</label>
+            <label htmlFor="bk-question">
+              Your question, or what you&apos;d like guidance on{" "}
+              <span className="hint">(optional — or share on the call)</span>
+            </label>
             <textarea
               id="bk-question"
               rows={4}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Be as honest as you can — the cards meet you where you are."
-              required
+              placeholder="Share what's on your mind, or leave blank to ask live on the call."
             />
           </div>
         </div>

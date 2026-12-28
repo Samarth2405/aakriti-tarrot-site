@@ -221,4 +221,18 @@ test("sendBookingNotificationEmail posts escaped HTML + text to Resend and handl
   });
   assert.equal(failRes.sent, false);
   assert.match(failRes.error ?? "", /Resend HTTP 403/);
+
+  // Optional blank question renders "Not provided" cleanly
+  let blankPayloadText = "";
+  const blankFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+    blankPayloadText = JSON.parse(String(init?.body)).text;
+    return new Response(JSON.stringify({ id: "email_blank" }), { status: 200 });
+  }) as typeof fetch;
+
+  const blankRes = await sendBookingNotificationEmail(
+    { ...booking, question: "" },
+    { fetchFn: blankFetch, apiKey: "re_test_key", toEmail: "aakriti@example.com" }
+  );
+  assert.deepEqual(blankRes, { sent: true });
+  assert.match(blankPayloadText, /Not provided/);
 });

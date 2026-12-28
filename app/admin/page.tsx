@@ -255,7 +255,13 @@ export default function AdminPage() {
                               <span style={{ color: "var(--gold-bright)" }}>₹{b.priceInr}</span>
                             </td>
                             <td>{b.contact}</td>
-                            <td style={{ maxWidth: 280 }}>{b.question}</td>
+                            <td style={{ maxWidth: 280 }}>
+                              {b.question || (
+                                <span style={{ color: "var(--muted)", fontStyle: "italic" }}>
+                                  Not provided
+                                </span>
+                              )}
+                            </td>
                             <td>
                               <span className="admin-ref-badge">{b.reference}</span>
                             </td>
@@ -300,7 +306,13 @@ export default function AdminPage() {
                         <span className="admin-meta-label" style={{ marginBottom: 4 }}>
                           Question / focus
                         </span>
-                        <div className="admin-question-box">{b.question}</div>
+                        <div className="admin-question-box">
+                          {b.question || (
+                            <span style={{ color: "var(--muted)", fontStyle: "italic" }}>
+                              Not provided
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <div>{renderCancelAction(b)}</div>

@@ -51,12 +51,8 @@ export async function POST(req: NextRequest) {
         : "Please keep your contact details under 120 characters."
     );
   }
-  if (question.length < 3 || question.length > 1500) {
-    return bad(
-      question.length < 3
-        ? "Please write your question or what you'd like guidance on."
-        : "Please keep your question under 1500 characters."
-    );
+  if (question.length > 1500) {
+    return bad("Please keep your question under 1500 characters.");
   }
 
   let dob: string | null = null;
