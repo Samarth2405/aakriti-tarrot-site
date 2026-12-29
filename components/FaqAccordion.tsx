@@ -9,29 +9,29 @@ interface FaqItem {
 
 const FAQ_ITEMS: FaqItem[] = [
   {
-    question: "How does a video-call reading work?",
+    question: "How does a live chat reading work?",
     answer:
-      "You book a slot here, confirm with Aakriti on Instagram DM, and she sends you a WhatsApp, Google Meet, or Zoom link. At your time, you join the call and she reads for you live — you can ask follow-ups as you go.",
+      "You book a slot here, confirm with Aakriti via Instagram DM, and chat with her one-on-one at your time — right inside your private on-site reading chat room or on Instagram DM. Everything happens over private text chat — no phone numbers needed.",
   },
   {
     question: "What should I prepare?",
     answer:
-      "Your name, your question(s), and — for numerology — your full name and date of birth. The more honest the question, the more useful the reading. Vague questions get vague cards.",
+      "Your name, your Instagram ID, and — if you'd like numerology — your date of birth. You can type your question when booking or share it once your chat opens.",
   },
   {
     question: "How do I pay?",
     answer:
-      "After booking, send Aakriti your booking reference on Instagram DM and she'll confirm payment details there. Nothing is charged on this website.",
+      "After booking, tap 'Copy message & DM on Instagram' to send Aakriti your reference on Instagram DM and she'll confirm payment details there. Nothing is charged on this website.",
   },
   {
     question: "Can I reschedule?",
     answer:
-      "Life happens. Message Aakriti on Instagram as early as you can and she'll move your slot where possible.",
+      "Life happens. Message Aakriti on Instagram DM as early as you can and she'll move your slot where possible.",
   },
   {
     question: "Is what I share private?",
     answer:
-      "Yes. Your name, contact, date of birth, and question are only used to run your reading. Nothing is shared or posted.",
+      "Yes. Your name, Instagram handle, date of birth, question, and private chat messages are only used to run your reading. Nothing is shared or posted.",
   },
   {
     question: "Will the cards tell me exactly what will happen?",

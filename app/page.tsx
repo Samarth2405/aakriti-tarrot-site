@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { READINGS, SITE } from "@/lib/config";
+import { READINGS, SITE, TESTIMONIALS } from "@/lib/config";
 import CelestialBackdrop from "@/components/CelestialBackdrop";
 import CelestialDivider from "@/components/CelestialDivider";
 import SiteHeader from "@/components/SiteHeader";
@@ -29,24 +29,24 @@ export default function Home() {
           {/* ── Hero ─────────────────────────────────────────── */}
           <div className="hero">
             <div>
-              <p className="eyebrow">Intuitive tarot · Video call</p>
+              <p className="eyebrow">Intuitive tarot · Live chat</p>
               <h1>
                 The cards won&apos;t decide for you. <em>They&apos;ll help you see.</em>
               </h1>
               <p className="lede">
                 I&apos;m Aakriti. Bring me the question you keep turning over at 2 a.m. — love,
-                career, a decision that won&apos;t settle — and we&apos;ll sit with it together on
-                a video call, one honest card at a time.
+                career, a decision that won&apos;t settle — and we&apos;ll sit with it together over
+                one-on-one chat, one honest card at a time.
               </p>
               <div id="hero-ctas" className="hero-ctas">
                 <a className="btn btn-full-sm" href="#book">
-                  Book a video-call reading
+                  Book a live chat reading
                 </a>
                 <a className="btn btn-ghost btn-full-sm" href="#readings">
                   See readings &amp; prices
                 </a>
               </div>
-              <p className="hero-note">Yes/no guidance from ₹21 · Limited slots each day</p>
+              <p className="hero-note">Yes/no guidance from ₹21 · Private chat or Instagram DM</p>
             </div>
 
             <HeroTarotFan />
@@ -60,8 +60,9 @@ export default function Home() {
               <p className="eyebrow">The menu</p>
               <h2>Choose how deep you&apos;d like to go</h2>
               <p>
-                Every reading happens live on a video call — WhatsApp, Google Meet, or Zoom,
-                whichever feels easiest. Prices are exactly what you pay; no surprises later.
+                Every reading happens live over one-on-one chat — inside your private reading room
+                here or on Instagram DM, whichever feels easiest. Prices are exactly what you pay;
+                no surprises later.
               </p>
             </div>
             <div className="readings-list">
@@ -124,15 +125,19 @@ export default function Home() {
               </div>
               <div className="step">
                 <div className="step-num">iii.</div>
-                <h3>Confirm on DM</h3>
+                <h3>Confirm on Instagram DM</h3>
                 <p>
-                  Send Aakriti your booking reference on Instagram to confirm and arrange payment.
+                  One tap copies your reference and opens Aakriti&apos;s Instagram DM to confirm and
+                  arrange payment.
                 </p>
               </div>
               <div className="step">
                 <div className="step-num">iv.</div>
-                <h3>Meet on video call</h3>
-                <p>She&apos;ll share the call link. Bring your questions — and an open mind.</p>
+                <h3>Meet on live chat</h3>
+                <p>
+                  Chat right inside your private reading room here or on Instagram DM — no phone
+                  numbers needed.
+                </p>
               </div>
             </div>
           </section>
@@ -141,10 +146,10 @@ export default function Home() {
           <section id="book" aria-label="Book a slot">
             <div className="section-head">
               <p className="eyebrow">Book a slot</p>
-              <h2>Reserve your video call</h2>
+              <h2>Reserve your chat reading</h2>
               <p>
-                All times are IST. Your slot is held as soon as you book — then confirm with Aakriti
-                on DM.
+                All times are IST. Your slot is held as soon as you book — then open your private
+                chat room or confirm on Instagram DM.
               </p>
             </div>
             <div className="booking-shell">
@@ -177,10 +182,10 @@ export default function Home() {
                 on beneath the question you asked, and what your next honest step could be.
               </p>
               <p>
-                She reads over video call so it feels like a conversation, not a transaction — you
-                can react, ask, and dig deeper as the cards come out. Love and relationships are
-                where most people find her, but career, education, and plain old “what do I do now?”
-                are just as welcome.
+                She reads over live chat so you have space to think, react, and ask follow-ups
+                honestly — without sharing phone numbers or scheduling calls. Love and
+                relationships are where most people find her, but career, education, and plain old
+                “what do I do now?” are just as welcome.
               </p>
               <p>
                 Curious before you book? Her Instagram has mini readings, seasonal specials, and kind
@@ -194,6 +199,29 @@ export default function Home() {
               >
                 {SITE.instagramHandle} on Instagram
               </a>
+            </div>
+          </section>
+
+          <CelestialDivider />
+
+          {/* ── Testimonials ─────────────────────────────────── */}
+          <section id="testimonials">
+            <div className="section-head">
+              <p className="eyebrow">Kind words</p>
+              <h2>Words from clients who sat with the cards</h2>
+            </div>
+            <div className="testimonials-grid">
+              {TESTIMONIALS.map((item) => (
+                <blockquote className="testimonial-card" key={item.id}>
+                  <div>
+                    <div className="testimonial-mark" aria-hidden="true">
+                      “
+                    </div>
+                    <p className="testimonial-quote">{item.quote}</p>
+                  </div>
+                  <footer className="testimonial-meta">✦ {item.tag}</footer>
+                </blockquote>
+              ))}
             </div>
           </section>
 
@@ -214,13 +242,14 @@ export default function Home() {
             <div>
               <span className="brand-name">Tarot by Aakriti</span>
               <p style={{ color: "var(--muted)", marginTop: 6 }}>
-                Intuitive tarot readings on video call · India
+                Intuitive tarot readings on live chat · India
               </p>
             </div>
             <nav className="footer-links" aria-label="Footer">
               <a href="#readings">Readings</a>
+              <a href="#testimonials">Kind words</a>
               <a href="#book">Book</a>
-              <a href="#faq">FAQ</a>
+              <a href="/chat">My chat</a>
               <a href={SITE.instagramUrl} target="_blank" rel="noreferrer">
                 Instagram
               </a>

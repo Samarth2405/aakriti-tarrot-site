@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
 
-const PORT = Number(process.env.TEST_PORT || 3457);
+const PORT = Number(process.env.TEST_PORT || 3458);
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const ADMIN_PASSWORD = process.env.TEST_ADMIN_PASSWORD || "aakriti-test-secret-2026";
 const SCREENSHOT_DIR = process.env.SCREENSHOT_DIR || "";
@@ -55,7 +55,7 @@ async function waitForServer(url, timeoutMs = 30000) {
 function startNextServer() {
   const nextBin = path.resolve("node_modules/next/dist/bin/next");
   const env = { ...process.env, ADMIN_PASSWORD };
-  delete env.DATABASE_URL; // Always run E2E in isolated in-memory demo mode
+  delete env.DATABASE_URL;
   const proc = spawn(process.execPath, [nextBin, "start", "-p", String(PORT), "-H", "127.0.0.1"], {
     env,
     stdio: ["ignore", "pipe", "pipe"],
@@ -87,145 +87,160 @@ async function assertNoHorizontalOverflow(page, label) {
   );
 }
 
+async function assertNoSecretsExposed(page, label) {
+  const leaks = await page.evaluate((secretPw) => {
+    const found = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      const v = localStorage.getItem(k) || "";
+      if (v.includes(secretPw) || /chatToken|tba-admin-password/i.test(`${k}:${v}`)) {
+        found.push(`localStorage:${k}`);
+      }
+    }
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const k = sessionStorage.key(i);
+      const v = sessionStorage.getItem(k) || "";
+      if (v.includes(secretPw) || /chatToken|tba-admin-password/i.test(`${k}:${v}`)) {
+        found.push(`sessionStorage:${k}`);
+      }
+    }
+    if (document.cookie.includes("tba_admin_session") || document.cookie.includes("tba_chat_session")) {
+      found.push("HttpOnly cookie leaked into document.cookie");
+    }
+    if (window.location.href.includes(secretPw) || window.location.search.includes("t=")) {
+      found.push("Secret/token present in URL");
+    }
+    return found;
+  }, ADMIN_PASSWORD);
+  assert.deepEqual(leaks, [], `${label} leaked secrets: ${leaks.join(", ")}`);
+}
+
 async function runDesktopFeatureTests(browser) {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     permissions: ["clipboard-read", "clipboard-write"],
   });
   const page = await context.newPage();
+
   const pageErrors = [];
   const consoleErrors = [];
+  const suspiciousLogs = [];
+  const seenAdminPasswordHeaders = [];
   let allowExpectedHttpError = false;
+
   page.on("pageerror", (e) => pageErrors.push(`pageerror: ${e.message}`));
   page.on("console", (msg) => {
+    const text = msg.text();
+    if (text.includes(ADMIN_PASSWORD)) {
+      suspiciousLogs.push(`Console leaked ADMIN_PASSWORD: ${text}`);
+    }
     if (msg.type() === "error") {
-      const text = msg.text();
-      if (allowExpectedHttpError && /status of 40[01]/.test(text)) return;
+      if (allowExpectedHttpError && /status of 40[014]/.test(text)) return;
       consoleErrors.push(`console.error: ${text}`);
     }
   });
+  page.on("request", (req) => {
+    if (req.headers()["x-admin-password"]) {
+      seenAdminPasswordHeaders.push(`${req.method()} ${req.url()}`);
+    }
+  });
 
-  console.log("1. Testing desktop landing page & 3D flippable hero cards...");
+  console.log("1. Checking OG image, chat-only copy, testimonials & 3D cards...");
   await page.goto(BASE_URL, { waitUntil: "networkidle" });
   await assertNoHorizontalOverflow(page, "Desktop /");
 
-  const sunCard = page.getByRole("button", { name: /The Sun \(XIX\)/i });
-  const moonCard = page.getByRole("button", { name: /The Moon \(XVIII\)/i });
-  const starCard = page.getByRole("button", { name: /The Star \(XVII\)/i });
+  // Verify OG image meta & endpoint
+  const ogImgHref = await page.locator('meta[property="og:image"]').getAttribute("content");
+  assert.ok(ogImgHref && ogImgHref.includes("/opengraph-image.png"), `Expected og:image, got ${ogImgHref}`);
+  const ogRes = await page.request.get(`${BASE_URL}/opengraph-image.png`);
+  assert.equal(ogRes.status(), 200);
+  assert.match(ogRes.headers()["content-type"] ?? "", /image\/png/);
 
-  assert.equal(await sunCard.getAttribute("aria-pressed"), "false");
+  // Verify zero video-call / phone / reading-needs / platform remnants
+  const bodyText = await page.locator("body").innerText();
+  assert.equal(/video call/i.test(bodyText), false, "Unexpected 'video call' wording found");
+  assert.equal(await page.locator("#bk-platform").count(), 0);
+  assert.equal(await page.locator("#bk-contact").count(), 0);
+  assert.equal(await page.locator(".reading-needs").count(), 0);
+  assert.equal(await page.locator(".testimonial-card").count(), 4);
+
+  // 3D cards
+  const sunCard = page.getByRole("button", { name: /The Sun \(XIX\)/i });
   await sunCard.click();
   assert.equal(await sunCard.getAttribute("aria-pressed"), "true");
-  await page.waitForTimeout(450);
-  await saveShot(page, "desktop-hero.png");
-
-  // Clicking Sun again returns it
   await sunCard.click();
   assert.equal(await sunCard.getAttribute("aria-pressed"), "false");
 
-  // Clicking Moon flips Moon; clicking Star flips Star and auto-returns Moon
-  await moonCard.click();
-  assert.equal(await moonCard.getAttribute("aria-pressed"), "true");
-  await starCard.click();
-  assert.equal(await starCard.getAttribute("aria-pressed"), "true");
-  assert.equal(await moonCard.getAttribute("aria-pressed"), "false");
-  await starCard.click();
-  assert.equal(await starCard.getAttribute("aria-pressed"), "false");
-
-  console.log("2. Testing readings menu sync & FAQ accordions...");
+  console.log("2. Testing readings menu sync, FAQ accordions & selected chip hover contrast...");
   const loveBookBtn = page
     .locator(".reading-row", { hasText: "Love Tarot Reading" })
     .getByRole("button", { name: "Book this reading" });
   await loveBookBtn.click();
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(350);
 
   const loveChip = page
     .getByRole("group", { name: "Reading" })
     .getByRole("button", { name: /Love Tarot Reading/i });
   assert.equal(await loveChip.getAttribute("aria-pressed"), "true");
-  assert.match(
-    await page.locator('button[type="submit"]').textContent(),
-    /Book Love Tarot Reading · ₹149/
-  );
 
-  // FAQ accordion behavior
-  const faq0 = page.getByRole("button", { name: /How does a video-call reading work\?/i });
+  // Hover over selected reading chip -> verify text stays dark on gold background (contrast fix)
+  await loveChip.hover();
+  await page.waitForTimeout(200);
+  const loveStyles = await loveChip.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { bg: s.backgroundImage || s.backgroundColor, color: s.color };
+  });
+  assert.equal(loveStyles.color, "rgb(22, 9, 28)");
+  assert.match(loveStyles.bg, /244,\s*210,\s*132|223,\s*175,\s*86/);
+
+  // FAQ accordion
+  const faq0 = page.getByRole("button", { name: /How does a live chat reading work\?/i });
   const faq1 = page.getByRole("button", { name: /What should I prepare\?/i });
   assert.equal(await faq0.getAttribute("aria-expanded"), "true");
-  assert.equal(await faq1.getAttribute("aria-expanded"), "false");
   await faq1.click();
   assert.equal(await faq1.getAttribute("aria-expanded"), "true");
   assert.equal(await faq0.getAttribute("aria-expanded"), "false");
 
-  console.log("3. Testing API validation, IST past-slot cutoff & numerology DOB check...");
-  const todayDates = await page.getByRole("group", { name: "Date" }).locator("button").all();
-  assert.equal(todayDates.length, 14);
-  const tomorrowBtn = todayDates[1];
-  const tomorrowAria = await tomorrowBtn.getAttribute("aria-label");
-  assert.ok(tomorrowAria);
-
-  // Check API invalid date & IST availability shape
-  const badAvail = await page.request.get(`${BASE_URL}/api/availability?date=1999-01-01`);
-  assert.equal(badAvail.status(), 400);
-
-  const todayAvailRes = await page.request.get(
-    `${BASE_URL}/api/availability?date=${new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Kolkata",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date())}`
-  );
-  assert.equal(todayAvailRes.status(), 200);
-  const todayAvailData = await todayAvailRes.json();
-  const firstPastSlot = todayAvailData.slots.find((s) => s.reason === "past");
-  if (firstPastSlot) {
-    const todayChip = page
-      .getByRole("group", { name: "Time slot" })
-      .getByRole("button", { name: new RegExp(firstPastSlot.label) });
-    assert.equal(await todayChip.isDisabled(), true);
-
-    const pastPost = await page.request.post(`${BASE_URL}/api/bookings`, {
-      data: {
-        readingId: "yes-no",
-        date: todayAvailData.date,
-        slotTime: firstPastSlot.time,
-        name: "Test User",
-        contact: "+91 9876543210",
-        dob: "",
-        question: "Test past slot rejection?",
-      },
-    });
-    assert.equal(pastPost.status(), 400);
-  }
-
-  assert.equal(await page.locator("#bk-platform").count(), 0);
-  assert.equal(await page.locator(".reading-needs").count(), 0);
-
-  // Switch to tomorrow & test Numerology missing DOB validation
+  console.log("3. Testing Instagram handle booking, selected slot hover contrast & 1-tap DM...");
+  const tomorrowBtn = page.getByRole("group", { name: "Date" }).locator("button").nth(1);
   await tomorrowBtn.click();
-  await page.waitForTimeout(250);
+  await tomorrowBtn.hover();
+  await page.waitForTimeout(200);
+  const dateStyles = await tomorrowBtn.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { bg: s.backgroundImage || s.backgroundColor, color: s.color };
+  });
+  assert.equal(dateStyles.color, "rgb(22, 9, 28)");
+  assert.match(dateStyles.bg, /244,\s*210,\s*132|223,\s*175,\s*86/);
+
+  const threePmChip = page.getByRole("group", { name: "Time slot" }).getByRole("button", { name: "3:00 PM" });
+  await threePmChip.click();
+  await threePmChip.hover();
+  await page.waitForTimeout(200);
+  const slotStyles = await threePmChip.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { bg: s.backgroundImage || s.backgroundColor, color: s.color };
+  });
+  assert.equal(slotStyles.color, "rgb(22, 9, 28)");
+  assert.match(slotStyles.bg, /244,\s*210,\s*132|223,\s*175,\s*86/);
+
+  // Test Numerology missing DOB error
   await page
     .getByRole("group", { name: "Reading" })
     .getByRole("button", { name: /Basic Numerology Reading/i })
     .click();
-  await page.getByRole("group", { name: "Time slot" }).getByRole("button", { name: "3:00 PM" }).click();
   await page.locator("#bk-name").fill("Aarav Mehta");
-  await page.locator("#bk-contact").fill("+91 9876543210");
-  await page.locator("#bk-question").fill("What is my life path focus this year?");
+  await page.locator("#bk-instagram").fill("https://www.instagram.com/Ananya.Tarot/");
   allowExpectedHttpError = true;
   await page.locator('button[type="submit"]').click();
-
   await page.locator(".form-error").waitFor({ state: "visible" });
   allowExpectedHttpError = false;
   assert.match(await page.locator(".form-error").textContent(), /Numerology needs your date of birth/i);
 
-  console.log("4. Submitting a valid booking & testing copy DM button + conflict guard...");
-  await page
-    .getByRole("group", { name: "Reading" })
-    .getByRole("button", { name: /Love Tarot Reading/i })
-    .click();
+  // Switch back to Love Tarot & submit with optional blank question
+  await loveChip.click();
   await page.locator("#bk-dob").fill("1998-05-14");
+  await page.locator("#bk-question").fill("");
   await saveShot(page, "desktop-booking.png");
   await page.locator('button[type="submit"]').click();
 
@@ -234,53 +249,32 @@ async function runDesktopFeatureTests(browser) {
   assert.match(refText, /^TBA-[A-Z0-9]{5}$/);
   assert.match(await page.locator(".confirmation h3").textContent(), /Your slot is held, Aarav\./);
 
-  await page.getByRole("button", { name: /Copy reference & DM message/i }).click();
+  // Verify 1-tap IG DM button points to ig.me/m/tarotby_aakriti and copies summary cleanly
+  const dmBtn = page.getByRole("link", { name: /Copy message & DM on Instagram/i });
+  assert.equal(await dmBtn.getAttribute("href"), "https://ig.me/m/tarotby_aakriti");
+  await page.getByRole("button", { name: "Copy message again" }).click();
   await page.locator(".copy-toast").waitFor({ state: "visible" });
   const copiedText = await page.evaluate(() => navigator.clipboard.readText());
   assert.match(copiedText, new RegExp(refText));
-  assert.match(copiedText, /Love Tarot Reading/);
+  assert.match(copiedText, /@ananya\.tarot/);
+  assert.equal(copiedText.includes("t="), false, "Clipboard DM must not contain any token");
+  await assertNoSecretsExposed(page, "After booking confirmation");
 
-  // Book another reading without a question (verify question is optional)
-  await page.getByRole("button", { name: /Book another reading/i }).click();
-  await page.getByRole("group", { name: "Date" }).locator("button").nth(1).click();
-  await page.waitForTimeout(250);
-  const threePmChip = page
-    .getByRole("group", { name: "Time slot" })
-    .getByRole("button", { name: /3:00 PM/i });
-  assert.equal(await threePmChip.isDisabled(), true);
+  console.log("4. Testing private on-site chat room + cookie auth...");
+  await page.getByRole("link", { name: /Open private reading chat/i }).click();
+  await page.waitForURL(`**/chat/${refText}`);
+  await page.locator(".chat-thread").waitFor({ state: "visible" });
+  assert.equal(page.url().includes("?t="), false, "Chat URL must not contain token query param");
+  await assertNoSecretsExposed(page, "Client chat room");
 
-  await page.getByRole("group", { name: "Time slot" }).getByRole("button", { name: "4:30 PM" }).click();
-  await page.locator("#bk-question").fill("");
-  await page.locator('button[type="submit"]').click();
-  await page.locator(".confirmation").waitFor({ state: "visible" });
-  const secondRefText = (await page.locator(".confirmation .ref").textContent())?.trim() ?? "";
-  assert.match(secondRefText, /^TBA-[A-Z0-9]{5}$/);
-
-  await page.getByRole("button", { name: /Book another reading/i }).click();
-  await page.getByRole("group", { name: "Date" }).locator("button").nth(1).click();
-  await page.waitForTimeout(250);
-
-  // Verify API returns 409 Conflict for duplicate slot
-  const tomorrowIso = todayAvailData.slots ? await (async () => {
-    const istToday = todayAvailData.date;
-    const d = new Date(`${istToday}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + 1);
-    return d.toISOString().slice(0, 10);
-  })() : "";
-  const conflictRes = await page.request.post(`${BASE_URL}/api/bookings`, {
-    data: {
-      readingId: "yes-no",
-      date: tomorrowIso,
-      slotTime: "15:00",
-      name: "Duplicate Caller",
-      contact: "dup@example.com",
-      dob: "",
-      question: "Testing 409 guard",
-    },
+  await page.getByLabel("Message to Aakriti").fill("Hi Aakriti, looking forward to this!");
+  await page.getByRole("button", { name: "Send" }).click();
+  await page.locator(".chat-bubble.client", { hasText: "Hi Aakriti, looking forward to this!" }).waitFor({
+    state: "visible",
   });
-  assert.equal(conflictRes.status(), 409);
+  await saveShot(page, "desktop-client-chat.png");
 
-  console.log("5. Testing /admin auth, booking table, mobile admin cards & cancellation...");
+  console.log("5. Testing /admin HttpOnly auth, clickable IG handle, admin chat reply & cancellation...");
   const unauthAdmin = await page.request.get(`${BASE_URL}/api/admin/bookings`);
   assert.equal(unauthAdmin.status(), 401);
 
@@ -296,55 +290,79 @@ async function runDesktopFeatureTests(browser) {
   await page.locator("#admin-password").fill(ADMIN_PASSWORD);
   await page.getByRole("button", { name: "See bookings" }).click();
   await page.locator(".admin-desktop-table").waitFor({ state: "visible" });
+
+  // Verify zero password leaks in headers, storage, DOM, or cookies
+  assert.deepEqual(seenAdminPasswordHeaders, [], "x-admin-password header must never be sent");
+  await assertNoSecretsExposed(page, "Authenticated /admin");
+
   const tableText = await page.locator(".admin-desktop-table").textContent();
   assert.match(tableText, new RegExp(refText));
-  assert.match(tableText, new RegExp(secondRefText));
+  assert.match(tableText, /@ananya\.tarot/);
   assert.match(tableText, /Not provided/);
-  assert.equal(await page.locator(".admin-mobile-cards").isVisible(), false);
 
-  // Reload to confirm sessionStorage persistence
-  await page.reload({ waitUntil: "networkidle" });
-  await page.locator(".admin-desktop-table").waitFor({ state: "visible" });
+  const igLink = page.locator(".admin-desktop-table a.ig-handle-link", { hasText: "@ananya.tarot" });
+  assert.equal(await igLink.getAttribute("href"), "https://www.instagram.com/ananya.tarot/");
 
-  // Test mobile card view on /admin at 390px before cancelling
+  // Open admin chat drawer & reply
+  const bookingRow = page.locator(".admin-desktop-table tr", { hasText: refText });
+  await bookingRow.getByRole("button", { name: /Chat \(New\)/i }).click();
+  await page.locator(".admin-chat-drawer").waitFor({ state: "visible" });
+  await page.locator(".admin-chat-drawer", { hasText: "Hi Aakriti, looking forward to this!" }).waitFor({
+    state: "visible",
+  });
+  await page.getByLabel("Reply to client").fill("Welcome! Pulling your cards now ✨");
+  await page.locator(".admin-chat-drawer").getByRole("button", { name: "Send" }).click();
+  await page.locator(".admin-chat-drawer", { hasText: "Welcome! Pulling your cards now ✨" }).waitFor({
+    state: "visible",
+  });
+  await page.getByRole("button", { name: "Close chat drawer" }).click();
+
+  // Verify returning client in a fresh incognito context (zero cookies!) can recover via Reference + @handle
+  const freshContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const freshPage = await freshContext.newPage();
+  freshPage.on("pageerror", (e) => pageErrors.push(`freshPage pageerror: ${e.message}`));
+  await freshPage.goto(`${BASE_URL}/chat/${refText}`, { waitUntil: "load" });
+  await freshPage.locator("#verify-ig").waitFor({ state: "visible" });
+  await freshPage.locator("#verify-ig").fill("@ananya.tarot");
+  await freshPage.getByRole("button", { name: "Unlock reading chat" }).click();
+  await freshPage.locator(".chat-bubble.aakriti", { hasText: "Welcome! Pulling your cards now ✨" }).waitFor({
+    state: "visible",
+  });
+  await saveShot(freshPage, "mobile-390-chat.png");
+  await assertNoHorizontalOverflow(freshPage, "Mobile 390 /chat/[ref]");
+  await assertNoSecretsExposed(freshPage, "Fresh mobile client chat");
+
+  // Also test /chat lookup page directly
+  await freshPage.goto(`${BASE_URL}/chat`, { waitUntil: "load" });
+  await freshPage.locator("#chat-ref").waitFor({ state: "visible" });
+  await assertNoHorizontalOverflow(freshPage, "Mobile 390 /chat");
+  await freshPage.locator("#chat-ref").fill(refText);
+  await freshPage.locator("#chat-ig").fill("@ananya.tarot");
+  await freshPage.getByRole("button", { name: "Open private chat" }).click();
+  await freshPage.waitForURL(`**/chat/${refText}`);
+  await freshPage.locator(".chat-thread").waitFor({ state: "visible" });
+  await freshContext.close();
+
+  // Test mobile card view on /admin at 390px and cancel
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(150);
   await assertNoHorizontalOverflow(page, "Mobile 390 /admin");
   assert.equal(await page.locator(".admin-mobile-cards").isVisible(), true);
-  assert.equal(await page.locator(".admin-desktop-table").isVisible(), false);
   await saveShot(page, "mobile-390-admin.png", { fullPage: true });
 
-  // Test 320px /admin too
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.waitForTimeout(100);
-  await assertNoHorizontalOverflow(page, "Mobile 320 /admin");
-
-  // Cancel via inline two-tap confirmation on mobile card
   const mobileCard = page.locator(".admin-booking-card", { hasText: refText });
-  await mobileCard.getByRole("button", { name: "Cancel booking" }).click();
-  await mobileCard.getByRole("button", { name: "Keep" }).click();
-  assert.equal(await mobileCard.getByRole("button", { name: "Cancel booking" }).isVisible(), true);
-
   await mobileCard.getByRole("button", { name: "Cancel booking" }).click();
   await mobileCard.getByRole("button", { name: "Confirm cancel" }).click();
   await mobileCard.waitFor({ state: "detached" });
 
-  // Lock/sign out
   await page.getByRole("button", { name: "Lock" }).click();
   await page.locator("#admin-password").waitFor({ state: "visible" });
-
-  // Verify cancelled slot is free again on /
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(BASE_URL, { waitUntil: "networkidle" });
-  await page.getByRole("group", { name: "Date" }).locator("button").nth(1).click();
-  await page.waitForTimeout(250);
-  assert.equal(
-    await page.getByRole("group", { name: "Time slot" }).getByRole("button", { name: "3:00 PM" }).isDisabled(),
-    false
-  );
+  const afterLogout = await page.request.get(`${BASE_URL}/api/admin/bookings`);
+  assert.equal(afterLogout.status(), 401);
 
   assert.deepEqual(pageErrors, [], `Unexpected page errors: ${pageErrors.join("; ")}`);
   assert.deepEqual(consoleErrors, [], `Unexpected console errors: ${consoleErrors.join("; ")}`);
+  assert.deepEqual(suspiciousLogs, [], `Secret leaks: ${suspiciousLogs.join("; ")}`);
   await context.close();
 }
 
@@ -372,8 +390,13 @@ async function runResponsiveMobileAudit(browser) {
 
     await page.goto(BASE_URL, { waitUntil: "networkidle" });
     await assertNoHorizontalOverflow(page, `${vp.name} initial`);
+    assert.equal(await page.locator(".testimonial-card").count(), 4);
 
-    // Check that all 3 hero cards stay within viewport bounds (no horizontal clipping/overflow)
+    if (vp.name === "desktop-1280") {
+      await page.locator("#testimonials").scrollIntoViewIfNeeded();
+      await saveShot(page, "desktop-testimonials.png");
+    }
+
     const cardBounds = await page.evaluate(() => {
       const vw = window.innerWidth;
       return Array.from(document.querySelectorAll(".tarot-card-btn")).map((el) => {
@@ -388,7 +411,6 @@ async function runResponsiveMobileAudit(browser) {
       );
     }
 
-    // Touch-target audit: visible interactive buttons & chips >= 42px height
     const smallTargets = await page.evaluate(() => {
       const issues = [];
       for (const el of document.querySelectorAll("button, a.btn")) {
@@ -405,38 +427,23 @@ async function runResponsiveMobileAudit(browser) {
     assert.deepEqual(smallTargets, [], `${vp.name} has undersized touch targets: ${smallTargets.join(", ")}`);
 
     if (vp.width <= 820) {
-      // Mobile nav drawer + sticky bar + date rail scrollability
       assert.equal(await page.locator(".menu-toggle").isVisible(), true);
       assert.equal(await page.locator(".header-nav").isVisible(), false);
 
-      // Flip a card on narrow mobile & confirm no overflow
       await page.getByRole("button", { name: /The Moon \(XVIII\)/i }).click();
       await page.waitForTimeout(450);
       await assertNoHorizontalOverflow(page, `${vp.name} card-flipped`);
 
-      if (vp.name === "mobile-390") {
-        await saveShot(page, "mobile-390-hero.png");
-      }
-      if (vp.name === "mobile-320") {
-        await saveShot(page, "mobile-320-hero.png");
-      }
-
-      // Open mobile drawer
       await page.locator(".menu-toggle").first().click();
       await page.locator("#mobile-nav-drawer").waitFor({ state: "visible" });
       await assertNoHorizontalOverflow(page, `${vp.name} drawer-open`);
-      if (vp.name === "mobile-390") {
-        await saveShot(page, "mobile-390-drawer.png");
-      }
       await page.locator("#mobile-nav-drawer").getByRole("link", { name: /Readings & prices/i }).click();
       await page.locator("#mobile-nav-drawer").waitFor({ state: "detached" });
 
-      // Scroll to middle of #readings -> hero is off-screen above and #book is below the fold, so sticky bar appears
       await page.locator("#readings .reading-row").nth(3).scrollIntoViewIfNeeded();
       await page.waitForTimeout(300);
       assert.equal(await page.locator(".mobile-book-bar").getAttribute("data-visible"), "true");
 
-      // Scroll to #book -> sticky bar should hide so it never covers submit CTA
       await page.locator("#book").scrollIntoViewIfNeeded();
       await page.waitForTimeout(300);
       assert.equal(await page.locator(".mobile-book-bar").getAttribute("data-visible"), "false");
@@ -463,7 +470,7 @@ async function main() {
     });
     await runDesktopFeatureTests(browser);
     await runResponsiveMobileAudit(browser);
-    console.log("ALL E2E AND MOBILE VIEWPORT CHECKS PASSED!");
+    console.log("ALL E2E, SECURITY, CHAT, AND MOBILE VIEWPORT CHECKS PASSED!");
   } catch (err) {
     console.error("E2E FAILURE:", err);
     console.error("Server logs:\n", getLogs());

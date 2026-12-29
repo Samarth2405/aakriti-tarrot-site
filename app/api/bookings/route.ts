@@ -1,19 +1,22 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import {
   TIME_SLOTS,
   getReading,
   isBookableDate,
   isSlotInPastIst,
   isValidCalendarDate,
+  isValidInstagramHandle,
+  normalizeInstagramHandle,
   todayInIst,
 } from "@/lib/config";
 import { SlotTakenError, createBooking } from "@/lib/bookings";
 import { sendBookingNotificationEmail } from "@/lib/email";
+import { addBookingToChatCookie, noStoreJson } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 function bad(message: string) {
-  return NextResponse.json({ error: message }, { status: 400 });
+  return noStoreJson({ error: message }, { status: 400 });
 }
 
 export async function POST(req: NextRequest) {
@@ -28,7 +31,8 @@ export async function POST(req: NextRequest) {
   const date = String(body.date ?? "");
   const slotTime = String(body.slotTime ?? "");
   const name = String(body.name ?? "").trim();
-  const contact = String(body.contact ?? "").trim();
+  const rawHandle = String(body.instagramHandle ?? body.contact ?? "").trim();
+  const instagramHandle = normalizeInstagramHandle(rawHandle);
   const dobRaw = String(body.dob ?? "").trim();
   const question = String(body.question ?? "").trim();
 
@@ -42,14 +46,12 @@ export async function POST(req: NextRequest) {
     return bad("That time slot has already passed for today. Please choose an upcoming time.");
   }
   if (name.length < 2 || name.length > 100) {
-    return bad(name.length < 2 ? "Please tell Aakriti your name." : "Please keep your name under 100 characters.");
-  }
-  if (contact.length < 5 || contact.length > 120) {
     return bad(
-      contact.length < 5
-        ? "Please add a phone/WhatsApp number or email so Aakriti can reach you."
-        : "Please keep your contact details under 120 characters."
+      name.length < 2 ? "Please tell Aakriti your name." : "Please keep your name under 100 characters."
     );
+  }
+  if (!instagramHandle || !isValidInstagramHandle(instagramHandle)) {
+    return bad("Please enter a valid Instagram username (for example @ananya).");
   }
   if (question.length > 1500) {
     return bad("Please keep your question under 1500 characters.");
@@ -67,29 +69,40 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const booking = await createBooking({
+    const { booking, chatToken } = await createBooking({
       readingId: reading.id,
       readingName: reading.name,
       priceInr: reading.priceInr,
       date,
       slotTime,
       name,
-      contact,
+      contact: instagramHandle,
+      instagramHandle,
       dob,
       question,
-      platform: "Video call",
+      platform: "Live chat",
     });
+
     const emailResult = await sendBookingNotificationEmail(booking);
     if (!emailResult.sent && !emailResult.skipped) {
       console.error("Booking notification email failed:", emailResult.error);
     }
-    return NextResponse.json({ booking }, { status: 201 });
+
+    const res = noStoreJson(
+      {
+        booking,
+        chatPath: `/chat/${booking.reference}`,
+      },
+      { status: 201 }
+    );
+    addBookingToChatCookie(req, res, booking.reference, chatToken);
+    return res;
   } catch (err) {
     if (err instanceof SlotTakenError) {
-      return NextResponse.json({ error: err.message }, { status: 409 });
+      return noStoreJson({ error: err.message }, { status: 409 });
     }
-    console.error("Booking failed:", err);
-    return NextResponse.json(
+    console.error("Booking creation error:", err instanceof Error ? err.message : "unknown");
+    return noStoreJson(
       { error: "Your booking couldn't be saved just now. Please try again, or DM Aakriti on Instagram." },
       { status: 500 }
     );

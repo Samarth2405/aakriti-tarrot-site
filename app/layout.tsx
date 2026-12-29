@@ -10,6 +10,12 @@ import "@fontsource/jost/500.css";
 import "@fontsource/jost/600.css";
 import "./globals.css";
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "https://tarot-by-aakriti-code.vercel.app");
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -18,22 +24,32 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Tarot by Aakriti — Intuitive tarot readings on video call",
+  metadataBase: new URL(siteUrl),
+  title: "Tarot by Aakriti — Intuitive tarot readings on live chat",
   description:
-    "Book a live video-call tarot or numerology reading with Aakriti (@tarotby_aakriti). Yes/no guidance from ₹21, love readings, question bundles and numerology.",
+    "Book a one-on-one live chat tarot or numerology reading with Aakriti (@tarotby_aakriti). Yes/no guidance from ₹21, love readings, question bundles and numerology.",
   openGraph: {
-    title: "Tarot by Aakriti — Intuitive tarot readings on video call",
+    title: "Tarot by Aakriti — Intuitive tarot readings on live chat",
     description:
-      "Guidance, reflection, and energy. Reserve your live video-call tarot or numerology reading slot in IST and confirm with Aakriti on Instagram DM.",
+      "Guidance, reflection, and energy. Reserve your live chat reading slot in IST and message Aakriti directly.",
     type: "website",
     locale: "en_IN",
     siteName: "Tarot by Aakriti",
+    images: [
+      {
+        url: "/opengraph-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Tarot by Aakriti — Intuitive tarot readings on live chat",
+      },
+    ],
   },
   twitter: {
-    card: "summary",
-    title: "Tarot by Aakriti — Intuitive tarot readings on video call",
+    card: "summary_large_image",
+    title: "Tarot by Aakriti — Intuitive tarot readings on live chat",
     description:
-      "Yes/no guidance from ₹21, love readings, question bundles, and numerology — live on video call.",
+      "Yes/no guidance from ₹21, love readings, question bundles, and numerology — one-on-one live chat.",
+    images: ["/twitter-image.png"],
   },
 };
 

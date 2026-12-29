@@ -34,9 +34,9 @@ export default function SiteHeader() {
 
         <nav className="header-nav" aria-label="Main">
           <a href="#readings">Readings</a>
-          <a href="#how">How it works</a>
-          <a href="#about">About</a>
+          <a href="#testimonials">Kind words</a>
           <a href="#faq">FAQ</a>
+          <a href="/chat">My chat</a>
           <a href={SITE.instagramUrl} target="_blank" rel="noreferrer">
             Instagram
           </a>
@@ -119,6 +119,10 @@ export default function SiteHeader() {
                 <span>How it works</span>
                 <span className="glyph" aria-hidden="true">✦</span>
               </a>
+              <a href="#testimonials" onClick={closeMenu}>
+                <span>Client kind words</span>
+                <span className="glyph" aria-hidden="true">✦</span>
+              </a>
               <a href="#about" onClick={closeMenu}>
                 <span>About Aakriti</span>
                 <span className="glyph" aria-hidden="true">✦</span>
@@ -126,6 +130,10 @@ export default function SiteHeader() {
               <a href="#faq" onClick={closeMenu}>
                 <span>Before you book (FAQ)</span>
                 <span className="glyph" aria-hidden="true">✦</span>
+              </a>
+              <a href="/chat" onClick={closeMenu}>
+                <span>My reading chat</span>
+                <span className="glyph" aria-hidden="true">☾</span>
               </a>
               <a href="/admin" onClick={closeMenu}>
                 <span>Reader bookings</span>
@@ -135,16 +143,16 @@ export default function SiteHeader() {
 
             <div className="mobile-drawer-foot">
               <a className="btn" href="#book" onClick={closeMenu}>
-                Book a video-call reading
+                Book a live chat reading
               </a>
               <a
                 className="btn btn-ghost"
-                href={SITE.instagramUrl}
+                href={SITE.instagramDmUrl}
                 target="_blank"
                 rel="noreferrer"
                 onClick={closeMenu}
               >
-                {SITE.instagramHandle} on Instagram
+                DM {SITE.instagramHandle}
               </a>
             </div>
           </nav>

@@ -25,6 +25,28 @@ interface Confirmation {
   date: string;
   slotTime: string;
   name: string;
+  instagramHandle: string;
+  chatPath: string;
+}
+
+function copyTextSynchronously(text: string): boolean {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  area.style.left = "-9999px";
+  document.body.appendChild(area);
+  area.focus();
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  document.body.removeChild(area);
+  return ok;
 }
 
 export default function BookingForm({
@@ -42,7 +64,7 @@ export default function BookingForm({
   const [loadingSlots, setLoadingSlots] = useState(false);
 
   const [name, setName] = useState("");
-  const [contact, setContact] = useState("");
+  const [instagramHandle, setInstagramHandle] = useState("");
   const [dob, setDob] = useState("");
   const [question, setQuestion] = useState("");
 
@@ -50,6 +72,9 @@ export default function BookingForm({
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [copied, setCopied] = useState(false);
+  const [lastBooking, setLastBooking] = useState<{ reference: string; readingName: string } | null>(
+    null
+  );
 
   const confirmationRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -83,6 +108,20 @@ export default function BookingForm({
   }, [date, loadSlots]);
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem("tba-last-booking");
+      if (raw) {
+        const parsed = JSON.parse(raw) as { reference?: string; readingName?: string };
+        if (parsed.reference && parsed.readingName) {
+          setLastBooking({ reference: parsed.reference, readingName: parsed.readingName });
+        }
+      }
+    } catch {
+      // Ignore storage access failures
+    }
+  }, []);
+
+  useEffect(() => {
     if (confirmation) {
       confirmationRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
@@ -94,45 +133,34 @@ export default function BookingForm({
     };
   }, []);
 
-  async function copyReferenceAndDm() {
-    if (!confirmation) return;
-    const dmMessage = [
+  function buildDmMessage(c: Confirmation): string {
+    return [
       "Hi Aakriti! I just booked a reading on Tarot by Aakriti ✨",
-      `Reference: ${confirmation.reference}`,
-      `Reading: ${confirmation.readingName} (₹${confirmation.priceInr})`,
-      `Slot: ${formatDateLabel(confirmation.date)} at ${formatSlot(confirmation.slotTime)} ${SITE.timezoneLabel}`,
+      `Reference: ${c.reference}`,
+      `Reading: ${c.readingName} (₹${c.priceInr})`,
+      `Slot: ${formatDateLabel(c.date)} at ${formatSlot(c.slotTime)} ${SITE.timezoneLabel}`,
+      `My Instagram: ${c.instagramHandle}`,
     ].join("\n");
+  }
 
-    let didCopy = false;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(dmMessage);
-        didCopy = true;
-      }
-    } catch {
-      didCopy = false;
-    }
+  function triggerCopyFeedback() {
+    setCopied(true);
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopied(false), 4500);
+  }
 
-    if (!didCopy) {
-      const area = document.createElement("textarea");
-      area.value = dmMessage;
-      area.setAttribute("readonly", "");
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      try {
-        didCopy = document.execCommand("copy");
-      } catch {
-        didCopy = false;
-      }
-      document.body.removeChild(area);
-    }
-
-    if (didCopy) {
-      setCopied(true);
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => setCopied(false), 3200);
+  function handleOneTapDmCopy() {
+    if (!confirmation) return;
+    const dmMessage = buildDmMessage(confirmation);
+    const syncCopied = copyTextSynchronously(dmMessage);
+    if (syncCopied) triggerCopyFeedback();
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(dmMessage)
+        .then(() => triggerCopyFeedback())
+        .catch(() => {
+          /* fallback already handled */
+        });
     }
   }
 
@@ -140,7 +168,7 @@ export default function BookingForm({
     e.preventDefault();
     setError("");
     if (!slotTime) {
-      setError("Please choose a time slot for your video call.");
+      setError("Please choose a time slot for your chat reading.");
       return;
     }
     setSubmitting(true);
@@ -148,12 +176,13 @@ export default function BookingForm({
       const res = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({
           readingId: selectedReadingId,
           date,
           slotTime,
           name,
-          contact,
+          instagramHandle,
           dob,
           question,
         }),
@@ -165,7 +194,32 @@ export default function BookingForm({
         return;
       }
       setCopied(false);
-      setConfirmation(data.booking);
+      const nextConfirmation: Confirmation = {
+        reference: data.booking.reference,
+        readingName: data.booking.readingName,
+        priceInr: data.booking.priceInr,
+        date: data.booking.date,
+        slotTime: data.booking.slotTime,
+        name: data.booking.name,
+        instagramHandle: data.booking.instagramHandle ?? instagramHandle,
+        chatPath: data.chatPath ?? `/chat/${data.booking.reference}`,
+      };
+      setConfirmation(nextConfirmation);
+      setLastBooking({
+        reference: nextConfirmation.reference,
+        readingName: nextConfirmation.readingName,
+      });
+      try {
+        localStorage.setItem(
+          "tba-last-booking",
+          JSON.stringify({
+            reference: nextConfirmation.reference,
+            readingName: nextConfirmation.readingName,
+          })
+        );
+      } catch {
+        // Non-fatal
+      }
       loadSlots(date);
     } catch {
       setError("Something went wrong. Please try again, or DM Aakriti on Instagram.");
@@ -184,30 +238,44 @@ export default function BookingForm({
         <p>
           <strong>{confirmation.readingName}</strong> · {formatDateLabel(confirmation.date)} at{" "}
           {formatSlot(confirmation.slotTime)} {SITE.timezoneLabel} · ₹{confirmation.priceInr} ·
-          Video call
+          Live chat
         </p>
         <div className="ref">{confirmation.reference}</div>
         <p>
-          One last step: send Aakriti this reference on Instagram DM to confirm and arrange
-          payment. She&apos;ll share the video-call link there.
+          Chat right here in your private reading room, or tap below to copy your booking summary
+          and open Aakriti&apos;s Instagram DM to confirm payment.
         </p>
 
         <div className="confirm-actions">
-          <button type="button" className="btn btn-ghost" onClick={copyReferenceAndDm}>
-            {copied ? "Copied! Ready to paste in DM ✓" : "Copy reference & DM message"}
-          </button>
-          <a className="btn" href={SITE.instagramUrl} target="_blank" rel="noreferrer">
-            Confirm on Instagram DM
+          <a className="btn" href={confirmation.chatPath}>
+            Open private reading chat ✦
+          </a>
+          <a
+            className="btn btn-ghost"
+            href={SITE.instagramDmUrl}
+            target="_blank"
+            rel="noreferrer"
+            onClick={handleOneTapDmCopy}
+          >
+            {copied ? "Copied! Opening Instagram DM ✓" : "Copy message & DM on Instagram"}
           </a>
         </div>
 
         {copied && (
           <p className="copy-toast" role="status">
-            Copied your booking summary — paste it into Aakriti&apos;s Instagram DM.
+            Copied! Paste &amp; send in Aakriti&apos;s Instagram chat (Instagram doesn&apos;t let
+            websites pre-fill messages automatically).
           </p>
         )}
 
-        <p style={{ marginTop: 18 }}>
+        <p style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center" }}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-small"
+            onClick={handleOneTapDmCopy}
+          >
+            Copy message again
+          </button>
           <button
             type="button"
             className="btn btn-ghost btn-small"
@@ -229,6 +297,17 @@ export default function BookingForm({
 
   return (
     <form onSubmit={submit} noValidate>
+      {lastBooking && (
+        <div className="resume-chat-banner">
+          <span style={{ fontSize: 14.5, color: "var(--parchment)" }}>
+            Already booked <strong>{lastBooking.readingName}</strong> ({lastBooking.reference})?
+          </span>
+          <a className="btn btn-ghost btn-small" href={`/chat/${lastBooking.reference}`}>
+            Open reading chat ✦
+          </a>
+        </div>
+      )}
+
       {demoMode && (
         <p className="demo-note">
           Demo mode: no database is connected yet, so bookings are kept in memory only. Set{" "}
@@ -356,15 +435,15 @@ export default function BookingForm({
             />
           </div>
           <div className="field">
-            <label htmlFor="bk-contact">
-              Phone / WhatsApp or email <span className="hint">(so she can reach you)</span>
+            <label htmlFor="bk-instagram">
+              Instagram ID <span className="hint">(no phone or email needed)</span>
             </label>
             <input
-              id="bk-contact"
-              value={contact}
-              onChange={(e) => setContact(e.target.value)}
-              autoComplete="tel"
-              placeholder="+91 98... or you@example.com"
+              id="bk-instagram"
+              value={instagramHandle}
+              onChange={(e) => setInstagramHandle(e.target.value)}
+              autoComplete="username"
+              placeholder="@yourusername"
               required
             />
           </div>
@@ -388,14 +467,14 @@ export default function BookingForm({
           <div className="field full">
             <label htmlFor="bk-question">
               Your question, or what you&apos;d like guidance on{" "}
-              <span className="hint">(optional — or share on the call)</span>
+              <span className="hint">(optional — or share in chat)</span>
             </label>
             <textarea
               id="bk-question"
               rows={4}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Share what's on your mind, or leave blank to ask live on the call."
+              placeholder="Share what's on your mind, or leave blank to share once your chat opens."
             />
           </div>
         </div>
@@ -409,8 +488,8 @@ export default function BookingForm({
             : "Book my reading"}
       </button>
       <p style={{ marginTop: 14, color: "var(--muted)", fontSize: 14.5 }}>
-        No payment here — you&apos;ll confirm with Aakriti on Instagram DM after booking. Slots are
-        limited each day, first come, first served.
+        No payment here — after booking you can open your private reading chat here or confirm with
+        Aakriti on Instagram DM.
       </p>
     </form>
   );

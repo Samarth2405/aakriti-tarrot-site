@@ -11,6 +11,7 @@ export const SITE = {
   reader: "Aakriti",
   instagramHandle: "@tarotby_aakriti",
   instagramUrl: "https://www.instagram.com/tarotby_aakriti",
+  instagramDmUrl: "https://ig.me/m/tarotby_aakriti",
   timezone: "Asia/Kolkata",
   timezoneLabel: "IST",
 };
@@ -21,7 +22,7 @@ export const BOOKING_WINDOW_DAYS = 14;
 /** Minimum lead time (in minutes) required to book a slot today in IST. */
 export const SLOT_LEAD_MINUTES = 30;
 
-/** Daily video-call slots, 24h "HH:MM" in IST. */
+/** Daily chat reading slots, 24h "HH:MM" in IST. */
 export const TIME_SLOTS: string[] = [
   "11:00",
   "12:30",
@@ -80,7 +81,7 @@ export const READINGS: Reading[] = [
     id: "bundle-5",
     name: "Five Questions",
     priceInr: 299,
-    blurb: "A full sitting. Love, work, money, timing — ask it all in one call.",
+    blurb: "A full sitting. Love, work, money, timing — ask it all in one chat session.",
     includes: ["Any five questions", "The full picture, not fragments"],
     needs: "Your name and your five questions.",
   },
@@ -265,3 +266,57 @@ export function bookableDates(now: Date = new Date()): string[] {
 export function isBookableDate(dateStr: string, now: Date = new Date()): boolean {
   return bookableDates(now).includes(dateStr);
 }
+
+/** Normalize "@handle", "handle", or "https://instagram.com/handle/" into lowercase "@handle". */
+export function normalizeInstagramHandle(raw: string): string {
+  let s = raw.trim();
+  s = s.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "");
+  s = s.split(/[?#]/)[0] ?? "";
+  s = s.replace(/\/+$/g, "");
+  s = s.replace(/^@+/g, "");
+  if (!s) return "";
+  return `@${s.toLowerCase()}`;
+}
+
+/** Instagram usernames: 1-30 chars of letters, numbers, periods, or underscores. */
+export function isValidInstagramHandle(handle: string): boolean {
+  return /^@[a-zA-Z0-9._]{1,30}$/.test(handle);
+}
+
+export function instagramProfileUrl(handle: string): string {
+  const clean = handle.replace(/^@/, "");
+  return `https://www.instagram.com/${clean}/`;
+}
+
+export interface Testimonial {
+  id: string;
+  quote: string;
+  tag: string;
+}
+
+export const TESTIMONIALS: Testimonial[] = [
+  {
+    id: "t1",
+    quote:
+      "Your honesty is truly commendable. ❤️ Though the truth may have been bitter and difficult to accept, uh did a great job sharing things so openly n sincerely. It takes courage to speak the truth, especially when it isn't easy. I really appreciate uh honesty and the way yiuuuuu expressed everything with such transparency. Keep being genuine and courageous 🌷",
+    tag: "Instagram DM · Honest reading",
+  },
+  {
+    id: "t2",
+    quote:
+      "…guidance. I'm genuinely surprised by how apt your answers have been. Everything you said actually relates with what's going on in my life — whether it's about my mental and physical well-being or my relationships with my close ones. Even the timing of when my driving licence would be made turned out to be accurate.\nThank you so much, truly. I'm really grateful for your guidance. ❤️",
+    tag: "Instagram DM · Life & timing guidance",
+  },
+  {
+    id: "t3",
+    quote:
+      "Thank you so much for the reading. I truly appreciate the time, energy, and clarity you shared with me. Your insights helped me understand my situation from a different perspective and gave me a sense of direction and peace. I'm grateful for your guidance and kindness. Thank you again, and I wish you continued success and blessings. ❤️",
+    tag: "Instagram DM · Clarity & direction",
+  },
+  {
+    id: "t4",
+    quote:
+      "Thankyou so much aakriti for the session ❤️\nI received much clarity regarding various aspects of my life, I've been so relieved since the day I attended your session and now I'm able to clearly make much of my life decisions.\nAgain thankyou very much ❤️",
+    tag: "Instagram DM · Clarity & decisions",
+  },
+];
